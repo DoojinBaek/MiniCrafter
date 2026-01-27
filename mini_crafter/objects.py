@@ -98,134 +98,31 @@ class Player(Object):
 
   def update(self):
     target = (self.pos[0] + self.facing[0], self.pos[1] + self.facing[1])
-    material, obj = self.world[target]
+    material, _ = self.world[target]
     action = self.action
-    if self.sleeping:
-      if self.inventory['energy'] < constants.items['energy']['max']:
-        action = 'sleep'
-      else:
-        self.sleeping = False
-        # self.achievements['wake_up'] += 1
-    if action == 'noop':
-      pass
-    elif action.startswith('move_'):
+    if action.startswith('move_'):
       self._move(action[len('move_'):])
-    elif action == 'do' and obj:
-      self._do_object(obj)
-    elif action == 'do':
-      self._do_material(target, material)
-    elif action == 'sleep':
-      if self.inventory['energy'] < constants.items['energy']['max']:
-        self.sleeping = True
-    elif action.startswith('place_'):
-      self._place(action[len('place_'):], target, material)
-    elif action.startswith('make_'):
-      self._make(action[len('make_'):])
-    self._update_life_stats()
-    self._degen_or_regen_health()
-    for name, amount in self.inventory.items():
-      maxmium = constants.items[name]['max']
-      self.inventory[name] = max(0, min(amount, maxmium))
-    # This needs to happen after the inventory states are clamped
-    # because it involves the health water inventory count.
-    self._wake_up_when_hurt()
-
-  def _update_life_stats(self):
-    pass
-
-  def _degen_or_regen_health(self):
-    pass
-
-  def _wake_up_when_hurt(self):
-    if self.health < self._last_health:
-      self.sleeping = False
-    self._last_health = self.health
+    elif action.startswith('collect_'):
+      self._collect(action[len('collect_'):], target, material)
 
   def _move(self, direction):
     directions = dict(left=(-1, 0), right=(+1, 0), up=(0, -1), down=(0, +1))
     self.facing = directions[direction]
     self.move(self.facing)
-    if self.world[self.pos][0] == 'lava':
-      pass
 
-  def _do_object(self, obj):
-    damage = max([
-        1,
-        self.inventory['wood_sword'] and 2,
-        self.inventory['stone_sword'] and 3,
-        self.inventory['iron_sword'] and 5,
-    ])
-    if isinstance(obj, Plant):
-      if obj.ripe:
-        obj.grown = 0
-        self.inventory['food'] += 4
-        self.achievements['eat_plant'] += 1
-    if isinstance(obj, Fence):
-      self.world.remove(obj)
-      self.inventory['fence'] += 1
-      self.achievements['collect_fence'] += 1
-    if isinstance(obj, Zombie):
-      obj.health -= damage
-      if obj.health <= 0:
-        self.achievements['defeat_zombie'] += 1
-    if isinstance(obj, Skeleton):
-      obj.health -= damage
-      if obj.health <= 0:
-        self.achievements['defeat_skeleton'] += 1
-    # if isinstance(obj, Cow):
-    #   obj.health -= damage
-    #   if obj.health <= 0:
-    #     self.inventory['food'] += 6
-    #     self.achievements['eat_cow'] += 1
-    #     # general way.
-    #     self._hunger = 0
+  def _collect(self, resource_type, target, material):
+    # Check if the target material matches the resource we want to collect
+    if material != resource_type:
+      return
 
-  def _do_material(self, target, material):
-    if material == 'water':
-      self._thirst = 0
+    # Get collection info
     info = constants.collect.get(material)
     if not info:
       return
-    for name, amount in info['require'].items():
-      if self.inventory[name] < amount:
-        return
+
+    # Collect the resource (no tool requirements in simplified version)
     self.world[target] = info['leaves']
-    if self.random.uniform() <= info.get('probability', 1):
-      for name, amount in info['receive'].items():
-        self.inventory[name] += amount
-        self.achievements[f'collect_{name}'] += 1
-
-  def _place(self, name, target, material):
-    if self.world[target][1]:
-      return
-    info = constants.place[name]
-    if material not in info['where']:
-      return
-    if any(self.inventory[k] < v for k, v in info['uses'].items()):
-      return
-    for item, amount in info['uses'].items():
-      self.inventory[item] -= amount
-    if info['type'] == 'material':
-      self.world[target] = name
-    elif info['type'] == 'object':
-      cls = {
-          'fence': Fence,
-          'plant': Plant,
-      }[name]
-      self.world.add(cls(self.world, target))
-    self.achievements[f'place_{name}'] += 1
-
-  def _make(self, name):
-    nearby, _ = self.world.nearby(self.pos, 1)
-    info = constants.make[name]
-    if not all(util in nearby for util in info['nearby']):
-      return
-    if any(self.inventory[k] < v for k, v in info['uses'].items()):
-      return
-    for item, amount in info['uses'].items():
-      self.inventory[item] -= amount
-    self.inventory[name] += info['gives']
-    self.achievements[f'make_{name}'] += 1
+    self.achievements[f'collect_{resource_type}'] += 1
 
 class Zombie(Object):
 
