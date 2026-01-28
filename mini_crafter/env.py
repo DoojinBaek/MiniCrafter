@@ -104,7 +104,7 @@ class Env(BaseClass):
     self._seed = seed
     return [seed]
 
-  def reset(self):
+  def reset(self, start_pos=None):
     center = (self._world.area[0] // 2, self._world.area[1] // 2)
     self._episode += 1
     self._step = 0
@@ -114,12 +114,67 @@ class Env(BaseClass):
     self._last_health = self._player.health
     self._world.add(self._player)
     self._unlocked = set()
-    
+
     if self._mini_peaceful:
       self._worldgen.generate_world(self._world, self._player, peaceful=True)
     else:
       self._worldgen.generate_world(self._world, self._player)
+
+    # Move player to custom start position if specified
+    if start_pos is not None:
+      self._world.move(self._player, np.array(start_pos))
+
     return self._obs()
+
+  def get_random_walkable_position(self):
+    """Return a random walkable position on the map (excluding player position)."""
+    walkable_positions = []
+    player_pos = tuple(self._player.pos)
+
+    for x in range(self._world.area[0]):
+      for y in range(self._world.area[1]):
+        if (x, y) == player_pos:
+          continue
+        material, obj = self._world[(x, y)]
+        if material in constants.walkable and obj is None:
+          walkable_positions.append((x, y))
+
+    if walkable_positions:
+      idx = self._world.random.randint(0, len(walkable_positions))
+      return walkable_positions[idx]
+    # Fallback to center if no walkable position found
+    return (self._world.area[0] // 2, self._world.area[1] // 2)
+
+  def save_state(self):
+    """Save current world state for fast restoration."""
+    return {
+        'mat_map': self._world._mat_map.copy(),
+        'player_pos': self._player.pos.copy(),
+        'player_facing': tuple(self._player.facing),
+        'achievements': self._player.achievements.copy(),
+    }
+
+  def restore_state(self, saved_state, start_pos=None):
+    """Restore world state without regenerating the map (fast reset)."""
+    # Restore material map
+    self._world._mat_map[:] = saved_state['mat_map']
+
+    # Determine target position
+    target_pos = np.array(start_pos) if start_pos is not None else saved_state['player_pos']
+
+    # Clear old position in obj_map
+    self._world._obj_map[tuple(self._player.pos)] = 0
+
+    # Set new position
+    self._player.pos = target_pos.copy()
+    self._world._obj_map[tuple(target_pos)] = 1  # Player is always index 1
+
+    # Restore player state
+    self._player.facing = saved_state['player_facing']
+    self._player.achievements = saved_state['achievements'].copy()
+
+    # Reset step counter
+    self._step = 0
 
   def step(self, action):
     self._step += 1

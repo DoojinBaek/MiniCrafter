@@ -5,7 +5,7 @@ from . import constants
 from . import objects
 
 MIN = {
-    'wood': 8,
+    'wood': 3,      # Reduced: trees are now obstacles, keep sparse
     'water': 1,
     'zombie': 1,
     'skeleton': 1,
@@ -15,6 +15,10 @@ MIN = {
     'iron': 2,
     'grass': 10,
     'sand': 2,
+}
+
+MAX = {
+    'wood': 5,      # Maximum trees allowed (trees are obstacles)
 }
 
 T_WATER, T_GRASS, T_STONE, T_SAND = 1, 2, 3, 4
@@ -133,7 +137,7 @@ def _generate_candidate(world_area, rng, peaceful, attempt, spawn):
     wood_k_raw = int(grass_total * (0.18 + 0.12 * rng.random()))
     coal_k_raw = int(stone_total * (0.08 + 0.08 * rng.random()))
     iron_k_raw = int(stone_total * (0.03 + 0.04 * rng.random()))
-    wood_k = max(MIN['wood'], int(wood_k_raw * boost))
+    wood_k = min(MAX['wood'], max(MIN['wood'], int(wood_k_raw * boost)))
     coal_k = max(MIN['coal'], int(coal_k_raw * boost))
     iron_k = max(MIN['iron'], int(iron_k_raw * boost))
 

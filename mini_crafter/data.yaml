@@ -24,6 +24,11 @@ walkable:
   - grass
   - path
   - sand
+  - water
+  - stone
+  - coal
+  - iron
+  - diamond
 
 items:
   health: {max: 9, initial: 9}
