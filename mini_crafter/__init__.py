@@ -1,5 +1,8 @@
 from .env import Env
-from .recorder import Recorder
+try:
+  from .recorder import Recorder
+except ImportError:
+  Recorder = None
 
 try:
   import gym
